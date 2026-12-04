@@ -1,0 +1,32 @@
+name: Upstream Sync
+
+on:
+  schedule:
+    - cron: "0 1 * * *" # every day
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: upstream-sync-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  sync_latest_from_upstream:
+    name: Sync fork with upstream
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: ${{ github.event.repository.fork }}
+
+    steps:
+      - name: Merge upstream branch
+        env:
+          GH_TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GH_TOKEN:-}" ]; then
+            echo "::error::Repository secret UPSTREAM_SYNC_TOKEN is missing."
+            exit 1
+          fi
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/merge-upstream" -f branch=main --jq '.merge_type'
